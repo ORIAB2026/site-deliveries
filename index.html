@@ -1,0 +1,869 @@
+```html
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>תיאום אספקות - אתר בנייה</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Heebo -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- SheetJS (xlsx) for Excel Export -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Heebo', 'sans-serif'],
+                    },
+                    colors: {
+                        steel: {
+                            900: '#0f172a',
+                            800: '#1e293b',
+                            700: '#334155',
+                            100: '#f1f5f9',
+                            50: '#f8fafc',
+                        },
+                        safety: {
+                            500: '#f59e0b',
+                            600: '#d97706',
+                            100: '#fef3c7',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Heebo', sans-serif;
+            background-color: #f1f5f9;
+            color: #0f172a;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Custom scrollbar for horizontal tabs */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .gate-badge-1 { background-color: #dbeafe; color: #1e40af; border-color: #bfdbfe; }
+        .gate-badge-2 { background-color: #fce7f3; color: #9d174d; border-color: #fbcfe8; }
+        .gate-badge-3 { background-color: #dcfce7; color: #166534; border-color: #bbf7d0; }
+        .gate-badge-main { background-color: #fef3c7; color: #92400e; border-color: #fde68a; }
+        .gate-badge-other { background-color: #f3e8ff; color: #6b21a8; border-color: #e9d5ff; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-steel-900 text-white sticky top-0 z-40 shadow-md border-b-4 border-safety-500">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-safety-500 p-2 rounded-lg text-steel-900 shadow-sm">
+                        <i data-lucide="truck" class="w-6 h-6 stroke-[2.5]"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold leading-tight">תיאום אספקות - אתר בנייה</h1>
+                        <div class="flex items-center gap-1.5 text-xs text-slate-300 mt-0.5">
+                            <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                            <span id="sync-text">מתחבר לסנכרון...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
+                <button id="btn-share" class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 bg-green-600 hover:bg-green-700 active:scale-95 transition text-white px-3.5 py-2 rounded-lg text-sm font-semibold shadow-sm whitespace-nowrap">
+                    <i data-lucide="share-2" class="w-4 h-4"></i>
+                    <span>שיתוף לוואטסאפ</span>
+                </button>
+                <button id="btn-export-excel" class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 bg-steel-700 hover:bg-steel-800 border border-slate-600 active:scale-95 transition text-white px-3.5 py-2 rounded-lg text-sm font-semibold shadow-sm whitespace-nowrap">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-400"></i>
+                    <span>ייצוא לאקסל</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 py-4 space-y-5">
+
+        <!-- Section 1: Quick Entry Form (Dashboard) -->
+        <section id="form-section" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex items-center justify-between cursor-pointer" id="toggle-form-header">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="plus-circle" id="form-header-icon" class="w-5 h-5 text-safety-600"></i>
+                    <h2 id="form-title" class="font-bold text-steel-900 text-base">הוספת אספקה חדשה ליומן</h2>
+                </div>
+                <button type="button" id="btn-cancel-edit" class="hidden text-xs font-semibold text-red-600 bg-red-50 px-2.5 py-1 rounded-md hover:bg-red-100">
+                    ביטול עריכה
+                </button>
+            </div>
+
+            <form id="delivery-form" class="p-4 space-y-4">
+                <input type="hidden" id="edit-id" value="">
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <!-- Date -->
+                    <div class="col-span-1">
+                        <label for="input-date" class="block text-xs font-bold text-steel-700 mb-1">תאריך *</label>
+                        <input type="date" id="input-date" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-safety-500 focus:border-safety-500 outline-none">
+                    </div>
+
+                    <!-- Time -->
+                    <div class="col-span-1">
+                        <label for="input-time" class="block text-xs font-bold text-steel-700 mb-1">שעה *</label>
+                        <input type="time" id="input-time" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-safety-500 focus:border-safety-500 outline-none">
+                    </div>
+
+                    <!-- Supplier / Contractor -->
+                    <div class="col-span-2">
+                        <label for="input-supplier" class="block text-xs font-bold text-steel-700 mb-1">שם הקבלן / ספק *</label>
+                        <input type="text" id="input-supplier" list="suppliers-list" placeholder="לדוגמה: רדימיקס / הנסון / קבלן חשמל" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-safety-500 focus:border-safety-500 outline-none">
+                        <datalist id="suppliers-list"></datalist>
+                    </div>
+                </div>
+
+                <!-- Gate Selection -->
+                <div>
+                    <label class="block text-xs font-bold text-steel-700 mb-1.5">מספר שער *</label>
+                    <div class="flex flex-wrap gap-2" id="gate-buttons">
+                        <button type="button" data-gate="שער 1" class="gate-btn px-3.5 py-2 rounded-xl border text-sm font-bold transition bg-slate-50 border-slate-300 text-steel-700 hover:bg-slate-100">שער 1</button>
+                        <button type="button" data-gate="שער 2" class="gate-btn px-3.5 py-2 rounded-xl border text-sm font-bold transition bg-slate-50 border-slate-300 text-steel-700 hover:bg-slate-100">שער 2</button>
+                        <button type="button" data-gate="שער 3" class="gate-btn px-3.5 py-2 rounded-xl border text-sm font-bold transition bg-slate-50 border-slate-300 text-steel-700 hover:bg-slate-100">שער 3</button>
+                        <button type="button" data-gate="שער ראשי" class="gate-btn px-3.5 py-2 rounded-xl border text-sm font-bold transition bg-slate-50 border-slate-300 text-steel-700 hover:bg-slate-100">שער ראשי</button>
+                        <button type="button" data-gate="אחר" class="gate-btn px-3.5 py-2 rounded-xl border text-sm font-bold transition bg-slate-50 border-slate-300 text-steel-700 hover:bg-slate-100">אחר...</button>
+                    </div>
+                    <input type="text" id="input-gate-custom" placeholder="הזן מספר/שם שער..." class="hidden mt-2 w-full sm:w-1/2 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-safety-500 outline-none">
+                    <input type="hidden" id="input-gate" value="שער 1">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- Location / Destination -->
+                    <div>
+                        <label for="input-location" class="block text-xs font-bold text-steel-700 mb-1">לאן האספקה *</label>
+                        <input type="text" id="input-location" list="locations-list" placeholder="לדוגמה: בניין A קומה 4 / חצר התארגנות / מנוף 1" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-safety-500 focus:border-safety-500 outline-none">
+                        <datalist id="locations-list">
+                            <option value="חצר התארגנות">
+                            <option value="מנוף 1">
+                            <option value="מנוף 2">
+                            <option value="חניון תת-קרקעי">
+                            <option value="בניין A קומת קרקע">
+                            <option value="בניין B קומת קרקע">
+                        </datalist>
+                    </div>
+
+                    <!-- Optional Note -->
+                    <div>
+                        <label for="input-notes" class="block text-xs font-bold text-steel-700 mb-1">הערה קצרה (אופציונלי)</label>
+                        <input type="text" id="input-notes" placeholder="למשל: משאית פול-טריילר / מנוף עצמי" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-safety-500 focus:border-safety-500 outline-none">
+                    </div>
+                </div>
+
+                <!-- Ordered By (שם המזמין) -->
+                <div>
+                    <label for="input-ordered-by" class="block text-xs font-bold text-steel-700 mb-1">שם המזמין *</label>
+                    <input type="text" id="input-ordered-by" list="ordered-by-list" placeholder="לדוגמה: דני מנהל עבודה / יוסי מהנדס" required class="w-full sm:w-1/2 px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-safety-500 focus:border-safety-500 outline-none">
+                    <datalist id="ordered-by-list"></datalist>
+                </div>
+
+                <!-- Submit Button -->
+                <button type="submit" id="btn-submit" class="w-full bg-safety-500 hover:bg-safety-600 active:scale-[0.99] transition text-steel-900 font-extrabold text-base py-3.5 rounded-xl shadow-md flex items-center justify-center gap-2">
+                    <i data-lucide="calendar-plus" class="w-5 h-5"></i>
+                    <span id="btn-submit-text">הוסף אספקה ליומן</span>
+                </button>
+            </form>
+        </section>
+
+        <!-- Section 2: Weekly View & Controls -->
+        <section class="space-y-3">
+            <!-- Week Navigation & Search Bar -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5">
+                        <button id="btn-prev-week" class="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-steel-800 transition" title="שבוע קודם">
+                            <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                        </button>
+                        <button id="btn-today-week" class="px-3 py-1.5 rounded-lg bg-steel-900 text-white text-xs font-bold hover:bg-steel-800 transition">
+                            השבוע הנוכחי
+                        </button>
+                        <button id="btn-next-week" class="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-steel-800 transition" title="שבוע הבא">
+                            <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+
+                    <div class="flex items-center gap-2 flex-1 sm:flex-none justify-end">
+                        <!-- Search -->
+                        <div class="relative flex-1 sm:w-52">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="filter-search" placeholder="חיפוש ספק / מיקום..." class="w-full pr-9 pl-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-safety-500">
+                        </div>
+                        <!-- Gate Filter -->
+                        <select id="filter-gate" class="py-1.5 px-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm font-medium outline-none focus:ring-2 focus:ring-safety-500">
+                            <option value="">כל השערים</option>
+                            <option value="שער 1">שער 1</option>
+                            <option value="שער 2">שער 2</option>
+                            <option value="שער 3">שער 3</option>
+                            <option value="שער ראשי">שער ראשי</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Dynamic Week Tabs -->
+                <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" id="week-tabs-container">
+                    <!-- Tabs injected dynamically -->
+                </div>
+            </div>
+
+            <!-- Mobile Day Switcher (visible only on small screens) -->
+            <div class="flex sm:hidden items-center justify-between bg-steel-800 text-white rounded-xl p-1 gap-1 overflow-x-auto no-scrollbar" id="mobile-day-tabs">
+                <!-- Day pills injected dynamically -->
+            </div>
+
+            <!-- Weekly Schedule Grid (Sunday to Friday) -->
+            <div id="schedule-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
+                <!-- 6 Day columns injected dynamically -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Custom Delete Confirmation Modal (No browser confirm()) -->
+    <div id="delete-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 text-center space-y-4">
+            <div class="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto">
+                <i data-lucide="trash-2" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h3 class="text-lg font-bold text-steel-900">מחיקת אספקה</h3>
+                <p id="delete-modal-desc" class="text-sm text-slate-600 mt-1">האם למחוק את האספקה הזו מהיומן?</p>
+            </div>
+            <div class="flex gap-2">
+                <button id="btn-confirm-delete" class="flex-1 bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-xl transition">כן, מחק</button>
+                <button id="btn-cancel-delete" class="flex-1 bg-slate-100 hover:bg-slate-200 text-steel-800 font-bold py-2.5 rounded-xl transition">ביטול</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-steel-900 text-white px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2 transition-all duration-300 opacity-0 pointer-events-none translate-y-4">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-safety-500"></i>
+        <span id="toast-msg">הפעולה בוצעה בהצלחה</span>
+    </div>
+
+    <!-- Firebase & Application Logic -->
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+        import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+        // --- App State ---
+        const DAY_NAMES = ['ראשון', 'שני', 'רביעי', 'חמישי', 'שישי']; // fixed below
+        const DAYS_HE = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי'];
+        const STATUS_ORDER = ['ממתין', 'בדרך', 'הגיע ופרק'];
+        const STATUS_STYLES = {
+            'ממתין': 'bg-amber-100 text-amber-800 border-amber-300',
+            'בדרך': 'bg-blue-100 text-blue-800 border-blue-300',
+            'הגיע ופרק': 'bg-emerald-100 text-emerald-800 border-emerald-300'
+        };
+
+        let deliveries = [];
+        let activeWeekStart = getSundayOfWeek(new Date()); // YYYY-MM-DD of Sunday
+        let mobileActiveDayIdx = new Date().getDay() <= 5 ? new Date().getDay() : 0;
+        let pendingDeleteId = null;
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+        // --- Date Helpers ---
+        function toDateStr(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function parseDateStr(str) {
+            const [y, m, d] = str.split('-').map(Number);
+            return new Date(y, m - 1, d);
+        }
+
+        function getSundayOfWeek(dateInput) {
+            const d = typeof dateInput === 'string' ? parseDateStr(dateInput) : new Date(dateInput);
+            const day = d.getDay(); // 0 = Sun, 6 = Sat
+            const diff = day === 6 ? 1 : -day; // If Saturday, jump to next Sunday
+            d.setDate(d.getDate() + diff);
+            return toDateStr(d);
+        }
+
+        function addDays(dateStr, days) {
+            const d = parseDateStr(dateStr);
+            d.setDate(d.getDate() + days);
+            return toDateStr(d);
+        }
+
+        function formatShortDate(dateStr) {
+            const [, m, d] = dateStr.split('-');
+            return `${d}/${m}`;
+        }
+
+        function getWeekLabel(sundayStr) {
+            const fridayStr = addDays(sundayStr, 5);
+            return `שבוע ${formatShortDate(sundayStr)} - ${formatShortDate(fridayStr)}`;
+        }
+
+        function getExcelSheetName(sundayStr) {
+            const fridayStr = addDays(sundayStr, 5);
+            // Replace '/' with '.' because Excel forbids '/' in sheet names
+            return `${formatShortDate(sundayStr).replace('/', '.')} - ${formatShortDate(fridayStr).replace('/', '.')}`;
+        }
+
+        function getGateBadgeClass(gate) {
+            if (gate === 'שער 1') return 'gate-badge-1';
+            if (gate === 'שער 2') return 'gate-badge-2';
+            if (gate === 'שער 3') return 'gate-badge-3';
+            if (gate === 'שער ראשי') return 'gate-badge-main';
+            return 'gate-badge-other';
+        }
+
+        // --- UI Helpers ---
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('opacity-0', 'translate-y-4');
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-4');
+            }, 2600);
+        }
+
+        function setSyncStatus(state, text) {
+            const dot = document.getElementById('sync-dot');
+            const label = document.getElementById('sync-text');
+            label.textContent = text;
+            dot.className = 'w-2 h-2 rounded-full ';
+            if (state === 'live') {
+                dot.className += 'bg-emerald-400';
+            } else if (state === 'loading') {
+                dot.className += 'bg-amber-400 animate-pulse';
+            } else {
+                dot.className += 'bg-red-400';
+            }
+        }
+
+        // --- Form Gate Buttons ---
+        const gateButtons = document.querySelectorAll('.gate-btn');
+        const gateInput = document.getElementById('input-gate');
+        const gateCustomInput = document.getElementById('input-gate-custom');
+
+        function selectGateUI(gateValue) {
+            let matched = false;
+            gateButtons.forEach(btn => {
+                const val = btn.dataset.gate;
+                if (val === gateValue) {
+                    btn.className = 'gate-btn px-3.5 py-2 rounded-xl border-2 text-sm font-bold transition bg-steel-900 border-steel-900 text-white shadow-sm';
+                    matched = true;
+                } else {
+                    btn.className = 'gate-btn px-3.5 py-2 rounded-xl border text-sm font-bold transition bg-slate-50 border-slate-300 text-steel-700 hover:bg-slate-100';
+                }
+            });
+            if (!matched && gateValue) {
+                const otherBtn = document.querySelector('.gate-btn[data-gate="אחר"]');
+                otherBtn.className = 'gate-btn px-3.5 py-2 rounded-xl border-2 text-sm font-bold transition bg-steel-900 border-steel-900 text-white shadow-sm';
+                gateCustomInput.classList.remove('hidden');
+                gateCustomInput.value = gateValue;
+                gateInput.value = gateValue;
+            } else if (gateValue === 'אחר') {
+                gateCustomInput.classList.remove('hidden');
+                gateCustomInput.focus();
+                gateInput.value = gateCustomInput.value.trim() || 'שער אחר';
+            } else {
+                gateCustomInput.classList.add('hidden');
+                gateInput.value = gateValue;
+            }
+        }
+
+        gateButtons.forEach(btn => {
+            btn.addEventListener('click', () => selectGateUI(btn.dataset.gate));
+        });
+
+        gateCustomInput.addEventListener('input', () => {
+            gateInput.value = gateCustomInput.value.trim() || 'שער אחר';
+        });
+
+        // Default Form Values
+        document.getElementById('input-date').value = toDateStr(new Date());
+        document.getElementById('input-time').value = '08:00';
+        selectGateUI('שער 1');
+
+        // --- Firebase Initialization (Rule 1, 2, 3 compliant) ---
+        async function initFirebase() {
+            try {
+                if (typeof __firebase_config === 'undefined') {
+                    // Fallback demo mode if opened standalone without environment config
+                    setSyncStatus('live', 'מצב מקומי (דמו)');
+                    deliveries = [
+                        { id: 'demo-1', date: addDays(activeWeekStart, 0), time: '07:30', supplier: 'רדימיקס בטון', gate: 'שער 1', location: 'בניין A - יציקת תקרה 4', orderedBy: 'דני מנהל עבודה', notes: 'משאית מיקסר + משאבה', status: 'ממתין' },
+                        { id: 'demo-2', date: addDays(activeWeekStart, 1), time: '09:00', supplier: 'ברזל הגליל', gate: 'שער ראשי', location: 'מנוף 1 / חצר התארגנות', orderedBy: 'יוסי מהנדס', notes: 'פול טריילר 18 טון', status: 'בדרך' }
+                    ];
+                    updateSupplierSuggestions();
+                    renderAll();
+                    return;
+                }
+
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // RULE 3: Authenticate FIRST
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    currentUser = user;
+                    if (!user) return;
+                    subscribeDeliveries();
+                });
+
+            } catch (err) {
+                console.error('Firebase init error:', err);
+                setSyncStatus('error', 'שגיאה בחיבור לסנכרון');
+            }
+        }
+
+        function subscribeDeliveries() {
+            if (!currentUser || !db) return;
+            // RULE 1: Strict public path for shared team schedule
+            const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'deliveries');
+            // RULE 2: No complex orderBy/where queries
+            onSnapshot(colRef, (snapshot) => {
+                deliveries = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                setSyncStatus('live', 'מסונכרן בזמן אמת');
+                updateSupplierSuggestions();
+                renderAll();
+            }, (error) => {
+                console.error('Snapshot error:', error);
+                setSyncStatus('error', 'שגיאת סנכרון');
+            });
+        }
+
+        function updateSupplierSuggestions() {
+            const list = document.getElementById('suppliers-list');
+            const uniqueSuppliers = [...new Set(deliveries.map(d => d.supplier).filter(Boolean))].sort();
+            list.innerHTML = uniqueSuppliers.map(s => `<option value="${s.replace(/"/g, '&quot;')}">`).join('');
+
+            const orderedList = document.getElementById('ordered-by-list');
+            const uniqueOrdered = [...new Set(deliveries.map(d => d.orderedBy).filter(Boolean))].sort();
+            orderedList.innerHTML = uniqueOrdered.map(s => `<option value="${s.replace(/"/g, '&quot;')}">`).join('');
+        }
+
+        // --- CRUD Operations ---
+        document.getElementById('delivery-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const editId = document.getElementById('edit-id').value;
+            const data = {
+                date: document.getElementById('input-date').value,
+                time: document.getElementById('input-time').value,
+                supplier: document.getElementById('input-supplier').value.trim(),
+                gate: document.getElementById('input-gate').value.trim() || 'שער 1',
+                location: document.getElementById('input-location').value.trim(),
+                orderedBy: document.getElementById('input-ordered-by').value.trim(),
+                notes: document.getElementById('input-notes').value.trim(),
+                updatedAt: Date.now()
+            };
+
+            if (!editId) {
+                data.status = 'ממתין';
+            }
+
+            try {
+                if (db && currentUser) {
+                    const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'deliveries');
+                    if (editId) {
+                        await updateDoc(doc(colRef, editId), data);
+                        showToast('האספקה עודכנה בהצלחה!');
+                    } else {
+                        await addDoc(colRef, data);
+                        showToast('האספקה נוספה ליומן!');
+                    }
+                } else {
+                    // Demo fallback
+                    if (editId) {
+                        const idx = deliveries.findIndex(d => d.id === editId);
+                        if (idx > -1) deliveries[idx] = { ...deliveries[idx], ...data };
+                        showToast('האספקה עודכנה בהצלחה!');
+                    } else {
+                        deliveries.push({ id: 'local-' + Date.now(), ...data });
+                        showToast('האספקה נוספה ליומן!');
+                    }
+                    renderAll();
+                }
+
+                // Jump to the week of the added delivery
+                activeWeekStart = getSundayOfWeek(data.date);
+                resetForm();
+                renderAll();
+            } catch (err) {
+                console.error('Save error:', err);
+                showToast('שגיאה בשמירת האספקה');
+            }
+        });
+
+        window.startEditDelivery = function(id) {
+            const item = deliveries.find(d => d.id === id);
+            if (!item) return;
+            document.getElementById('edit-id').value = item.id;
+            document.getElementById('input-date').value = item.date;
+            document.getElementById('input-time').value = item.time;
+            document.getElementById('input-supplier').value = item.supplier;
+            document.getElementById('input-location').value = item.location;
+            document.getElementById('input-ordered-by').value = item.orderedBy || '';
+            document.getElementById('input-notes').value = item.notes || '';
+            selectGateUI(item.gate);
+
+            document.getElementById('form-title').textContent = 'עריכת אספקה קיימת';
+            document.getElementById('btn-submit-text').textContent = 'שמור שינויים';
+            document.getElementById('btn-cancel-edit').classList.remove('hidden');
+            document.getElementById('form-section').scrollIntoView({ behavior: 'smooth' });
+        };
+
+        function resetForm() {
+            document.getElementById('edit-id').value = '';
+            document.getElementById('input-supplier').value = '';
+            document.getElementById('input-location').value = '';
+            document.getElementById('input-ordered-by').value = '';
+            document.getElementById('input-notes').value = '';
+            document.getElementById('form-title').textContent = 'הוספת אספקה חדשה ליומן';
+            document.getElementById('btn-submit-text').textContent = 'הוסף אספקה ליומן';
+            document.getElementById('btn-cancel-edit').classList.add('hidden');
+        }
+
+        document.getElementById('btn-cancel-edit').addEventListener('click', resetForm);
+
+        window.cycleStatus = async function(id) {
+            const item = deliveries.find(d => d.id === id);
+            if (!item) return;
+            const currentIdx = STATUS_ORDER.indexOf(item.status || 'ממתין');
+            const nextStatus = STATUS_ORDER[(currentIdx + 1) % STATUS_ORDER.length];
+            try {
+                if (db && currentUser) {
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'deliveries', id);
+                    await updateDoc(docRef, { status: nextStatus, updatedAt: Date.now() });
+                } else {
+                    item.status = nextStatus;
+                    renderAll();
+                }
+                showToast(`סטטוס עודכן: ${nextStatus}`);
+            } catch (err) {
+                console.error('Status update error:', err);
+                showToast('שגיאה בעדכון סטטוס');
+            }
+        };
+
+        window.promptDelete = function(id) {
+            const item = deliveries.find(d => d.id === id);
+            if (!item) return;
+            pendingDeleteId = id;
+            document.getElementById('delete-modal-desc').textContent = `למחוק את האספקה של "${item.supplier}" בתאריך ${formatShortDate(item.date)}?`;
+            document.getElementById('delete-modal').classList.remove('hidden');
+        };
+
+        document.getElementById('btn-cancel-delete').addEventListener('click', () => {
+            pendingDeleteId = null;
+            document.getElementById('delete-modal').classList.add('hidden');
+        });
+
+        document.getElementById('btn-confirm-delete').addEventListener('click', async () => {
+            if (!pendingDeleteId) return;
+            const idToDelete = pendingDeleteId;
+            pendingDeleteId = null;
+            document.getElementById('delete-modal').classList.add('hidden');
+            try {
+                if (db && currentUser) {
+                    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'deliveries', idToDelete));
+                } else {
+                    deliveries = deliveries.filter(d => d.id !== idToDelete);
+                    renderAll();
+                }
+                showToast('האספקה נמחקה');
+            } catch (err) {
+                console.error('Delete error:', err);
+                showToast('שגיאה במחיקה');
+            }
+        });
+
+        // --- Rendering ---
+        function getAllWeeks() {
+            const weekSet = new Set([activeWeekStart, getSundayOfWeek(new Date())]);
+            deliveries.forEach(d => {
+                if (d.date) weekSet.add(getSundayOfWeek(d.date));
+            });
+            return Array.from(weekSet).sort();
+        }
+
+        function renderWeekTabs() {
+            const container = document.getElementById('week-tabs-container');
+            const weeks = getAllWeeks();
+            container.innerHTML = weeks.map(w => {
+                const isActive = w === activeWeekStart;
+                const count = deliveries.filter(d => d.date && getSundayOfWeek(d.date) === w).length;
+                return `
+                    <button onclick="selectWeek('${w}')" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 border ${isActive ? 'bg-safety-500 text-steel-900 border-safety-600 shadow-xs' : 'bg-slate-50 text-steel-700 border-slate-200 hover:bg-slate-100'}">
+                        <span>${getWeekLabel(w)}</span>
+                        <span class="px-1.5 py-0.5 rounded-full text-[10px] ${isActive ? 'bg-steel-900 text-white' : 'bg-slate-200 text-steel-800'}">${count}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        window.selectWeek = function(weekSundayStr) {
+            activeWeekStart = weekSundayStr;
+            renderAll();
+        };
+
+        window.selectMobileDay = function(idx) {
+            mobileActiveDayIdx = idx;
+            renderAll();
+        };
+
+        function renderSchedule() {
+            const searchQ = document.getElementById('filter-search').value.trim().toLowerCase();
+            const gateFilter = document.getElementById('filter-gate').value;
+
+            const filtered = deliveries.filter(d => {
+                if (gateFilter && d.gate !== gateFilter) return false;
+                if (searchQ) {
+                    const hay = `${d.supplier || ''} ${d.location || ''} ${d.orderedBy || ''} ${d.notes || ''}`.toLowerCase();
+                    if (!hay.includes(searchQ)) return false;
+                }
+                return true;
+            });
+
+            // Mobile Day Tabs
+            const mobileTabsEl = document.getElementById('mobile-day-tabs');
+            mobileTabsEl.innerHTML = DAYS_HE.map((dayName, idx) => {
+                const dayDate = addDays(activeWeekStart, idx);
+                const count = filtered.filter(d => d.date === dayDate).length;
+                const isActive = idx === mobileActiveDayIdx;
+                return `
+                    <button onclick="selectMobileDay(${idx})" class="flex-1 min-w-[56px] py-1.5 px-1 rounded-lg text-center transition ${isActive ? 'bg-safety-500 text-steel-900 font-bold' : 'text-slate-300 hover:text-white'}">
+                        <div class="text-xs leading-tight">${dayName}</div>
+                        <div class="text-[10px] opacity-80">${formatShortDate(dayDate)}${count ? ` (${count})` : ''}</div>
+                    </button>
+                `;
+            }).join('');
+
+            // Grid Columns (Sunday - Friday)
+            const grid = document.getElementById('schedule-grid');
+            const todayStr = toDateStr(new Date());
+
+            grid.innerHTML = DAYS_HE.map((dayName, idx) => {
+                const dayDate = addDays(activeWeekStart, idx);
+                const isToday = dayDate === todayStr;
+                const dayItems = filtered
+                    .filter(d => d.date === dayDate)
+                    .sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+
+                const mobileHiddenClass = idx === mobileActiveDayIdx ? 'block' : 'hidden sm:block';
+
+                return `
+                    <div class="${mobileHiddenClass} bg-white rounded-2xl border ${isToday ? 'border-safety-500 ring-2 ring-safety-100' : 'border-slate-200'} shadow-xs flex flex-col overflow-hidden min-h-[220px]">
+                        <div class="px-3 py-2.5 border-b flex items-center justify-between ${isToday ? 'bg-safety-500 text-steel-900' : 'bg-steel-800 text-white'}">
+                            <div>
+                                <span class="font-bold text-sm">יום ${dayName}</span>
+                                <span class="text-xs opacity-90 mr-1.5">${formatShortDate(dayDate)}</span>
+                            </div>
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${isToday ? 'bg-steel-900 text-white' : 'bg-white/20 text-white'}">${dayItems.length}</span>
+                        </div>
+
+                        <div class="p-2.5 space-y-2.5 flex-1 bg-slate-50/50">
+                            ${dayItems.length === 0 ? `
+                                <div class="h-full flex flex-col items-center justify-center text-slate-400 py-8 text-center">
+                                    <i data-lucide="calendar-x" class="w-6 h-6 mb-1 opacity-40"></i>
+                                    <span class="text-xs">אין אספקות</span>
+                                </div>
+                            ` : dayItems.map(item => {
+                                const status = item.status || 'ממתין';
+                                const statusClass = STATUS_STYLES[status] || STATUS_STYLES['ממתין'];
+                                const gateClass = getGateBadgeClass(item.gate);
+                                return `
+                                    <div class="bg-white rounded-xl p-3 border border-slate-200 shadow-xs space-y-2 hover:border-slate-300 transition">
+                                        <div class="flex items-start justify-between gap-1">
+                                            <div class="flex items-center gap-1.5 font-extrabold text-steel-900 text-sm">
+                                                <i data-lucide="clock" class="w-3.5 h-3.5 text-safety-600"></i>
+                                                <span>${item.time || '--:--'}</span>
+                                            </div>
+                                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-md border ${gateClass}">${item.gate}</span>
+                                        </div>
+
+                                        <div>
+                                            <div class="font-bold text-steel-900 text-sm leading-snug">${item.supplier}</div>
+                                            <div class="text-xs text-slate-600 flex items-center gap-1 mt-0.5">
+                                                <i data-lucide="map-pin" class="w-3 h-3 shrink-0 text-slate-400"></i>
+                                                <span>${item.location}</span>
+                                            </div>
+                                            ${item.orderedBy ? `
+                                            <div class="text-xs text-slate-600 flex items-center gap-1 mt-0.5">
+                                                <i data-lucide="user" class="w-3 h-3 shrink-0 text-slate-400"></i>
+                                                <span>הוזמן ע"י: <strong class="font-semibold text-steel-800">${item.orderedBy}</strong></span>
+                                            </div>` : ''}
+                                            ${item.notes ? `<div class="text-[11px] text-slate-500 mt-1 bg-slate-50 px-2 py-1 rounded border border-slate-100">${item.notes}</div>` : ''}
+                                        </div>
+
+                                        <div class="pt-1.5 border-t border-slate-100 flex items-center justify-between gap-1">
+                                            <button onclick="cycleStatus('${item.id}')" class="text-[11px] font-bold px-2 py-1 rounded-lg border transition active:scale-95 ${statusClass}">
+                                                ${status}
+                                            </button>
+                                            <div class="flex items-center gap-1">
+                                                <button onclick="startEditDelivery('${item.id}')" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-steel-900" title="ערוך">
+                                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                                </button>
+                                                <button onclick="promptDelete('${item.id}')" class="p-1.5 rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600" title="מחק">
+                                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function renderAll() {
+            renderWeekTabs();
+            renderSchedule();
+        }
+
+        // --- Navigation & Filters ---
+        document.getElementById('btn-prev-week').addEventListener('click', () => {
+            activeWeekStart = addDays(activeWeekStart, -7);
+            renderAll();
+        });
+        document.getElementById('btn-next-week').addEventListener('click', () => {
+            activeWeekStart = addDays(activeWeekStart, 7);
+            renderAll();
+        });
+        document.getElementById('btn-today-week').addEventListener('click', () => {
+            activeWeekStart = getSundayOfWeek(new Date());
+            mobileActiveDayIdx = new Date().getDay() <= 5 ? new Date().getDay() : 0;
+            renderAll();
+        });
+        document.getElementById('filter-search').addEventListener('input', renderSchedule);
+        document.getElementById('filter-gate').addEventListener('change', renderSchedule);
+
+        // --- Share Link (WhatsApp) ---
+        document.getElementById('btn-share').addEventListener('click', async () => {
+            const url = window.location.href;
+            const text = `יומן תיאום אספקות - אתר בנייה:\n${url}`;
+            if (navigator.share) {
+                try {
+                    await navigator.share({ title: 'תיאום אספקות - אתר בנייה', text, url });
+                    return;
+                } catch (_) {}
+            }
+            try {
+                await navigator.clipboard.writeText(url);
+                showToast('הקישור הועתק! אפשר להדביק בקבוצת הוואטסאפ');
+            } catch (_) {
+                showToast('העתק את הכתובת משורת הדפדפן לשיתוף');
+            }
+        });
+
+        // --- Excel Export (Multi-sheet per week, RTL) ---
+        document.getElementById('btn-export-excel').addEventListener('click', () => {
+            if (deliveries.length === 0) {
+                showToast('אין אספקות לייצוא כרגע');
+                return;
+            }
+            try {
+                const wb = XLSX.utils.book_new();
+                wb.Workbook = { Views: [{ RTL: true }] };
+
+                // Group deliveries by week
+                const weekGroups = {};
+                deliveries.forEach(d => {
+                    if (!d.date) return;
+                    const ws = getSundayOfWeek(d.date);
+                    if (!weekGroups[ws]) weekGroups[ws] = [];
+                    weekGroups[ws].push(d);
+                });
+
+                const sortedWeeks = Object.keys(weekGroups).sort();
+                sortedWeeks.forEach(sundayStr => {
+                    const rows = [
+                        ['יום בשבוע', 'תאריך', 'שעה', 'שם הקבלן / ספק', 'מספר שער', 'לאן האספקה', 'שם המזמין', 'סטטוס', 'הערות']
+                    ];
+
+                    const items = weekGroups[sundayStr].sort((a, b) => {
+                        if (a.date !== b.date) return a.date.localeCompare(b.date);
+                        return (a.time || '').localeCompare(b.time || '');
+                    });
+
+                    items.forEach(item => {
+                        const dayIdx = parseDateStr(item.date).getDay();
+                        const dayName = dayIdx <= 5 ? `יום ${DAYS_HE[dayIdx]}` : 'שבת';
+                        const [y, m, d] = item.date.split('-');
+                        rows.push([
+                            dayName,
+                            `${d}/${m}/${y}`,
+                            item.time || '',
+                            item.supplier || '',
+                            item.gate || '',
+                            item.location || '',
+                            item.orderedBy || '',
+                            item.status || 'ממתין',
+                            item.notes || ''
+                        ]);
+                    });
+
+                    const ws = XLSX.utils.aoa_to_sheet(rows);
+                    ws['!views'] = [{ RTL: true }];
+                    ws['!cols'] = [
+                        { wch: 12 }, { wch: 12 }, { wch: 8 }, { wch: 24 },
+                        { wch: 12 }, { wch: 24 }, { wch: 18 }, { wch: 12 }, { wch: 26 }
+                    ];
+                    XLSX.utils.book_append_sheet(wb, ws, getExcelSheetName(sundayStr));
+                });
+
+                XLSX.writeFile(wb, 'תיאום_אספקות_אתר.xlsx');
+                showToast('קובץ האקסל ירד בהצלחה!');
+            } catch (err) {
+                console.error('Excel export error:', err);
+                showToast('שגיאה בייצוא לאקסל');
+            }
+        });
+
+        // Start App
+        window.addEventListener('DOMContentLoaded', () => {
+            if (window.lucide) lucide.createIcons();
+            initFirebase();
+        });
+    </script>
+</body>
+</html>
+```
